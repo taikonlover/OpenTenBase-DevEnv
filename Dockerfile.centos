@@ -17,7 +17,7 @@ RUN yum install -y centos-release-scl centos-release-scl-rh && \
     yum clean all && \
     yum makecache fast
 
-# 安装开发工具
+# 安装开发工具和 SSH server
 RUN yum install -y \
     devtoolset-7-gcc \
     devtoolset-7-gcc-c++ \
@@ -40,6 +40,7 @@ RUN yum install -y \
     sudo \
     passwd \
     libssh2-devel \
+    openssh-server \
     && yum clean all \
     && rm -rf /var/cache/yum
 
@@ -47,8 +48,34 @@ RUN yum install -y \
 RUN echo 'source /opt/rh/devtoolset-7/enable' > /etc/profile.d/devtoolset-7.sh && \
     echo 'source /opt/rh/devtoolset-7/enable' >> /etc/bashrc
 
+# 创建 /data 目录
+RUN mkdir -p /data
+
+# 创建 opentenbase 用户（密码: opentenbase）
+RUN useradd -d /data/opentenbase -s /bin/bash -m opentenbase && \
+    echo 'opentenbase' | passwd --stdin opentenbase
+
+# 将 opentenbase 用户加入 wheel 组
+RUN usermod -aG wheel opentenbase
+
+# 配置 sudo 权限（允许 wheel 组无密码执行）
+RUN sed -i 's/^# %wheel\tALL=(ALL)\tNOPASSWD: ALL/%wheel\tALL=(ALL)\tNOPASSWD: ALL/' /etc/sudoers || \
+    echo '%wheel ALL=(ALL) NOPASSWD: ALL' >> /etc/sudoers
+
+# 创建 libssh2.so 软链接
+RUN ln -sf /usr/lib64/libssh2.so.1 /usr/lib64/libssh2.so
+
+# 配置 SSH server
+RUN ssh-keygen -A && \
+    sed -i 's/#PermitRootLogin yes/PermitRootLogin yes/' /etc/ssh/sshd_config && \
+    sed -i 's/PasswordAuthentication no/PasswordAuthentication yes/' /etc/ssh/sshd_config && \
+    sed -i 's/#PasswordAuthentication yes/PasswordAuthentication yes/' /etc/ssh/sshd_config
+
+# 暴露 SSH 端口
+EXPOSE 22
+
 # 设置工作目录
 WORKDIR /workspace
 
-# 默认使用 bash
-CMD ["/bin/bash"]
+# 启动 SSH 服务并保持容器运行
+CMD ["/bin/bash", "-c", "/usr/sbin/sshd && tail -f /dev/null"]
