@@ -1,3 +1,9 @@
+# OTB management scripts and files
+docker*.yml
+Dockerfile*
+otb-dev.sh
+README.md
+
 # Git files
 .git
 .gitignore

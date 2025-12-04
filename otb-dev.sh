@@ -22,7 +22,8 @@ UBUNTU_IMAGE="otb-dev-ubuntu:20.04"
 DEBIAN_IMAGE="otb-dev-debian:12"
 CENTOS_IMAGE="otb-dev-centos:8"
 
-WORKSPACE_DIR="/data/workspace/root/otb-dev"
+# Get the directory where this script is located
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Function to print colored messages
 print_info() {
@@ -44,7 +45,7 @@ build_image_if_needed() {
     
     if ! docker images --format '{{.Repository}}:{{.Tag}}' | grep -q "^${image}$"; then
         print_info "Building image ${image}..."
-        docker build -f ${dockerfile} -t ${image} ${WORKSPACE_DIR}
+        docker build -f ${SCRIPT_DIR}/${dockerfile} -t ${image} ${SCRIPT_DIR}
         print_info "Image ${image} built successfully!"
     fi
 }
@@ -68,8 +69,6 @@ start_ubuntu() {
         docker run -d \
             --name ${UBUNTU_CONTAINER} \
             --hostname ubuntu-dev \
-            -v ${WORKSPACE_DIR}:/workspace \
-            -w /workspace \
             ${UBUNTU_IMAGE} \
             tail -f /dev/null
         
@@ -99,8 +98,6 @@ start_debian() {
         docker run -d \
             --name ${DEBIAN_CONTAINER} \
             --hostname debian-dev \
-            -v ${WORKSPACE_DIR}:/workspace \
-            -w /workspace \
             ${DEBIAN_IMAGE} \
             tail -f /dev/null
         
@@ -130,8 +127,6 @@ start_centos() {
         docker run -d \
             --name ${CENTOS_CONTAINER} \
             --hostname centos-dev \
-            -v ${WORKSPACE_DIR}:/workspace \
-            -w /workspace \
             ${CENTOS_IMAGE} \
             tail -f /dev/null
         
@@ -234,21 +229,21 @@ rebuild_image() {
     case "$distro" in
         ubuntu)
             print_info "Rebuilding Ubuntu image..."
-            docker build -f Dockerfile.ubuntu -t ${UBUNTU_IMAGE} ${WORKSPACE_DIR} --no-cache
+            docker build -f ${SCRIPT_DIR}/Dockerfile.ubuntu -t ${UBUNTU_IMAGE} ${SCRIPT_DIR} --no-cache
             ;;
         debian)
             print_info "Rebuilding Debian image..."
-            docker build -f Dockerfile.debian -t ${DEBIAN_IMAGE} ${WORKSPACE_DIR} --no-cache
+            docker build -f ${SCRIPT_DIR}/Dockerfile.debian -t ${DEBIAN_IMAGE} ${SCRIPT_DIR} --no-cache
             ;;
         centos)
             print_info "Rebuilding CentOS image..."
-            docker build -f Dockerfile.centos -t ${CENTOS_IMAGE} ${WORKSPACE_DIR} --no-cache
+            docker build -f ${SCRIPT_DIR}/Dockerfile.centos -t ${CENTOS_IMAGE} ${SCRIPT_DIR} --no-cache
             ;;
         all)
             print_info "Rebuilding all images..."
-            docker build -f Dockerfile.ubuntu -t ${UBUNTU_IMAGE} ${WORKSPACE_DIR} --no-cache
-            docker build -f Dockerfile.debian -t ${DEBIAN_IMAGE} ${WORKSPACE_DIR} --no-cache
-            docker build -f Dockerfile.centos -t ${CENTOS_IMAGE} ${WORKSPACE_DIR} --no-cache
+            docker build -f ${SCRIPT_DIR}/Dockerfile.ubuntu -t ${UBUNTU_IMAGE} ${SCRIPT_DIR} --no-cache
+            docker build -f ${SCRIPT_DIR}/Dockerfile.debian -t ${DEBIAN_IMAGE} ${SCRIPT_DIR} --no-cache
+            docker build -f ${SCRIPT_DIR}/Dockerfile.centos -t ${CENTOS_IMAGE} ${SCRIPT_DIR} --no-cache
             ;;
         *)
             print_error "Invalid distro: $distro"
