@@ -41,6 +41,8 @@ RUN yum install -y \
     passwd \
     libssh2-devel \
     openssh-server \
+    iproute \
+    net-tools \
     && yum clean all \
     && rm -rf /var/cache/yum
 
@@ -76,6 +78,3 @@ EXPOSE 22
 
 # 设置工作目录
 WORKDIR /workspace
-
-# 启动 SSH 服务并保持容器运行
-CMD ["/bin/bash", "-c", "/usr/sbin/sshd && tail -f /dev/null"]
