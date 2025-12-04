@@ -43,8 +43,14 @@ RUN yum install -y \
     openssh-server \
     iproute \
     net-tools \
+    glibc-common \
     && yum clean all \
     && rm -rf /var/cache/yum
+
+# 安装中文语言包
+RUN localedef -c -f UTF-8 -i zh_CN zh_CN.UTF-8
+ENV LANG=zh_CN.UTF-8
+ENV LC_ALL=zh_CN.UTF-8
 
 # 设置 GCC 7 为默认编译器（对所有用户生效）
 RUN echo 'source /opt/rh/devtoolset-7/enable' > /etc/profile.d/devtoolset-7.sh && \

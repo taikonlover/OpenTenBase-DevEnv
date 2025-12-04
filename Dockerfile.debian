@@ -39,8 +39,14 @@ RUN apt-get update && \
     openssh-server \
     iproute2 \
     net-tools \
+    locales \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
+
+# 生成中文 locale
+RUN sed -i '/zh_CN.UTF-8/s/^# //g' /etc/locale.gen && locale-gen
+ENV LANG=zh_CN.UTF-8
+ENV LC_ALL=zh_CN.UTF-8
 
 # 创建 /data 目录
 RUN mkdir -p /data
