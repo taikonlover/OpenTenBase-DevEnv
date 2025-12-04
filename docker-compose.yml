@@ -14,8 +14,6 @@ services:
     stdin_open: true
     tty: true
     command: ["/bin/bash", "-c", "service ssh start && exec tail -f /dev/null"]
-    ports:
-      - "2220:22"
 
   debian:
     build:
@@ -30,8 +28,6 @@ services:
     stdin_open: true
     tty: true
     command: ["/bin/bash", "-c", "service ssh start && exec tail -f /dev/null"]
-    ports:
-      - "2221:22"
 
   centos:
     build:
@@ -46,5 +42,3 @@ services:
     stdin_open: true
     tty: true
     command: ["/bin/bash", "-c", "/usr/sbin/sshd && exec tail -f /dev/null"]
-    ports:
-      - "2222:22"

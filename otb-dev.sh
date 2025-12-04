@@ -24,11 +24,6 @@ show_status() {
     print_info "OTB Development Containers Status:"
     echo ""
     docker compose ps
-    echo ""
-    echo "SSH 端口映射:"
-    echo "  Ubuntu:  localhost:2220"
-    echo "  Debian:  localhost:2221"
-    echo "  CentOS:  localhost:2222"
 }
 
 # 显示帮助
@@ -47,7 +42,6 @@ Commands:
   logs [service]      查看日志
   status              显示容器状态
   enter <service>     进入容器 (ubuntu|debian|centos)
-  ssh <service>       SSH 连接到容器
   help                显示帮助
 
 Examples:
@@ -55,13 +49,7 @@ Examples:
   $0 up centos             # 只启动 CentOS 容器
   $0 rebuild centos        # 重新构建 CentOS 镜像
   $0 enter centos          # 进入 CentOS 容器
-  $0 ssh centos            # SSH 连接到 CentOS
   $0 down                  # 停止并删除所有容器
-
-SSH 端口:
-  Ubuntu:  2220
-  Debian:  2221
-  CentOS:  2222
 
 EOF
 }
@@ -77,23 +65,7 @@ enter_container() {
     docker compose exec "$service" bash
 }
 
-# SSH 连接
-ssh_connect() {
-    local service=$1
-    local port
-    case "$service" in
-        ubuntu) port=2220 ;;
-        debian) port=2221 ;;
-        centos) port=2222 ;;
-        *)
-            print_error "无效的服务: $service (可选: ubuntu|debian|centos)"
-            exit 1
-            ;;
-    esac
-    print_info "SSH 连接到 $service (端口 $port)..."
-    echo "用户: opentenbase, 密码: opentenbase"
-    ssh -o StrictHostKeyChecking=no -p "$port" opentenbase@localhost
-}
+
 
 # 主逻辑
 main() {
@@ -148,9 +120,6 @@ main() {
             ;;
         enter|exec)
             enter_container "$2"
-            ;;
-        ssh)
-            ssh_connect "$2"
             ;;
         help|--help|-h)
             show_usage

@@ -79,6 +79,19 @@ RUN ssh-keygen -A && \
     sed -i 's/PasswordAuthentication no/PasswordAuthentication yes/' /etc/ssh/sshd_config && \
     sed -i 's/#PasswordAuthentication yes/PasswordAuthentication yes/' /etc/ssh/sshd_config
 
+# 为 opentenbase 用户配置 SSH 自信任（免密登录自己）
+RUN mkdir -p /data/opentenbase/.ssh && \
+    ssh-keygen -t rsa -N '' -f /data/opentenbase/.ssh/id_rsa && \
+    cat /data/opentenbase/.ssh/id_rsa.pub >> /data/opentenbase/.ssh/authorized_keys && \
+    chmod 700 /data/opentenbase/.ssh && \
+    chmod 600 /data/opentenbase/.ssh/authorized_keys && \
+    chmod 600 /data/opentenbase/.ssh/id_rsa && \
+    echo 'Host *' > /data/opentenbase/.ssh/config && \
+    echo '    StrictHostKeyChecking no' >> /data/opentenbase/.ssh/config && \
+    echo '    UserKnownHostsFile /dev/null' >> /data/opentenbase/.ssh/config && \
+    chmod 600 /data/opentenbase/.ssh/config && \
+    chown -R opentenbase:opentenbase /data/opentenbase/.ssh
+
 # 暴露 SSH 端口
 EXPOSE 22
 
