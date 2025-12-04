@@ -16,11 +16,11 @@ NC='\033[0m' # No Color
 # Container configurations
 UBUNTU_CONTAINER="otb-dev-ubuntu20"
 DEBIAN_CONTAINER="otb-dev-debian12"
-CENTOS_CONTAINER="otb-dev-centos8"
+CENTOS_CONTAINER="otb-dev-centos7"
 
 UBUNTU_IMAGE="otb-dev-ubuntu:20.04"
 DEBIAN_IMAGE="otb-dev-debian:12"
-CENTOS_IMAGE="otb-dev-centos:8"
+CENTOS_IMAGE="otb-dev-centos:7"
 
 # Get the directory where this script is located
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -108,9 +108,9 @@ start_debian() {
     print_info "Access with: docker exec -it ${DEBIAN_CONTAINER} bash"
 }
 
-# Function to start CentOS 8 container
+# Function to start CentOS 7 container
 start_centos() {
-    print_info "Starting CentOS 8 development container..."
+    print_info "Starting CentOS 7 development container..."
     
     # Build image if needed
     build_image_if_needed ${CENTOS_IMAGE} "Dockerfile.centos"
@@ -123,7 +123,7 @@ start_centos() {
             docker start ${CENTOS_CONTAINER}
         fi
     else
-        print_info "Creating and starting new CentOS 8 container..."
+        print_info "Creating and starting new CentOS 7 container..."
         docker run -d \
             --name ${CENTOS_CONTAINER} \
             --hostname centos-dev \
@@ -133,7 +133,7 @@ start_centos() {
         print_info "CentOS container started with pre-installed development tools!"
     fi
     
-    print_info "CentOS 8 container is running: ${CENTOS_CONTAINER}"
+    print_info "CentOS 7 container is running: ${CENTOS_CONTAINER}"
     print_info "Access with: docker exec -it ${CENTOS_CONTAINER} bash"
 }
 
@@ -283,7 +283,7 @@ Examples:
   $0 rebuild all        # Rebuild all images without cache
   $0 start ubuntu       # Start Ubuntu 20.04 container
   $0 start all          # Start all containers
-  $0 stop centos        # Stop CentOS 8 container
+  $0 stop centos        # Stop CentOS 7 container
   $0 status             # Show all containers status
   $0 enter debian       # Enter Debian 12 container
   $0 remove all         # Remove all containers

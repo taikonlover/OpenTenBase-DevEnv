@@ -33,8 +33,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.centos
-    image: otb-dev-centos:8
-    container_name: otb-dev-centos8
+    image: otb-dev-centos:7
+    container_name: otb-dev-centos7
     hostname: centos-dev
     volumes:
       - .:/workspace

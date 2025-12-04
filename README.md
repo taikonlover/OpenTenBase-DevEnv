@@ -1,6 +1,6 @@
 # OTB Development Environment
 
-基于 Docker 的多发行版 C++ 开发环境，支持 Ubuntu 20.04、Debian 12 和 CentOS 8。
+基于 Docker 的多发行版 C++ 开发环境，支持 Ubuntu 20.04、Debian 12 和 CentOS 7。
 
 ## 📦 包含的开发工具
 
@@ -48,7 +48,7 @@ docker-compose up -d
 # 进入指定容器
 docker exec -it otb-dev-ubuntu20 bash
 docker exec -it otb-dev-debian12 bash
-docker exec -it otb-dev-centos8 bash
+docker exec -it otb-dev-centos7 bash
 
 # 停止并移除容器
 docker-compose down
@@ -60,7 +60,7 @@ docker-compose down
 # 构建镜像
 docker build -f Dockerfile.ubuntu -t otb-dev-ubuntu:20.04 .
 docker build -f Dockerfile.debian -t otb-dev-debian:12 .
-docker build -f Dockerfile.centos -t otb-dev-centos:8 .
+docker build -f Dockerfile.centos -t otb-dev-centos:7 .
 
 # 启动容器
 docker run -d --name otb-dev-ubuntu20 \
@@ -97,7 +97,7 @@ docker exec -it otb-dev-ubuntu20 bash
 
 - `ubuntu` - Ubuntu 20.04
 - `debian` - Debian 12
-- `centos` - CentOS 8
+- `centos` - CentOS 7
 - `all` - 所有发行版
 
 ## 📁 文件说明
@@ -106,7 +106,7 @@ docker exec -it otb-dev-ubuntu20 bash
 otb-dev/
 ├── Dockerfile.ubuntu          # Ubuntu 20.04 镜像定义
 ├── Dockerfile.debian          # Debian 12 镜像定义
-├── Dockerfile.centos          # CentOS 8 镜像定义
+├── Dockerfile.centos          # CentOS 7 镜像定义
 ├── docker-compose.yml         # Docker Compose 配置
 ├── otb-dev.sh   # 容器管理脚本
 ├── .dockerignore             # Docker 构建忽略文件
@@ -153,7 +153,7 @@ RUN apt-get update && \
    ./otb-dev.sh start all
    docker exec otb-dev-ubuntu20 make
    docker exec otb-dev-debian12 make
-   docker exec otb-dev-centos8 make
+   docker exec otb-dev-centos7 make
    ```
 
 2. **使用 docker-compose 批量操作**
@@ -172,7 +172,7 @@ RUN apt-get update && \
 
 ## ⚠️ 注意事项
 
-1. **CentOS 8**: 已经 EOL（生命周期结束），Dockerfile 会自动切换到 vault 镜像源
+1. **CentOS 7**: 使用标准镜像源，适合长期维护项目
 2. **权限问题**: 容器内创建的文件可能需要调整权限
 3. **磁盘空间**: 确保有足够空间存储镜像（每个约 1-2 GB）
 
