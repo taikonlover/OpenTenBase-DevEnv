@@ -39,6 +39,7 @@ RUN yum install -y \
     sshpass \
     sudo \
     passwd \
+    libssh2-devel \
     && yum clean all \
     && rm -rf /var/cache/yum
 
