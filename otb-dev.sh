@@ -140,8 +140,8 @@ main() {
             ;;
         down)
             shift
-            print_info "停止并删除容器..."
-            docker compose down "$@"
+            print_info "停止并删除容器及数据卷..."
+            docker compose down -v "$@"
             ;;
         start)
             shift

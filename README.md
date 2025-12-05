@@ -91,7 +91,7 @@ apt install -y zstd   # Ubuntu/Debian
 
 ## 注意事项
 
-1. **数据持久化**：已配置匿名卷挂载 `/data/opentenbase`，容器删除后数据仍保留（除非使用 `docker compose down -v`）。
+1. **数据持久化**：已配置匿名卷挂载 `/data/opentenbase`，`stop` 后数据保留，`down` 会删除数据卷。
 
 2. **端口映射**：如需从宿主机访问数据库，请在 `docker-compose.yml` 中添加端口映射：
    ```yaml
