@@ -32,7 +32,55 @@ Subcommands:
 
 ## 操作示例
 
-### 0、配置 Docker 镜像加速（推荐）
+### 1、环境检查与 Docker 安装
+
+#### 前提条件
+
+> **重要：** 宿主机必须是**物理机或虚拟机**，不支持在容器内运行（除非使用特权容器 + Docker in Docker）。
+
+检查是否在容器内运行：
+``` bash
+# 如果存在 /.dockerenv 文件，说明当前在容器内，不支持运行本环境
+ls /.dockerenv 2>/dev/null && echo "当前在容器内，不支持嵌套容器" || echo "环境正常"
+```
+
+#### 检查 Docker 是否已安装
+
+``` bash
+# 检查 docker 命令是否存在
+which docker
+
+# 检查 docker 服务状态
+docker --version
+docker info
+```
+
+如果上述命令正常输出版本信息，说明 Docker 已安装，可跳过安装步骤直接进入第 2 步。
+
+#### 安装 Docker（如未安装）
+
+> **注意：** 如果系统已安装 docker.io，请勿再安装 docker-ce，两者会冲突。
+
+``` bash
+# Ubuntu/Debian
+sudo apt-get update
+sudo apt-get install -y docker.io docker-compose
+sudo systemctl start docker
+sudo systemctl enable docker
+
+# CentOS/RHEL
+sudo yum install -y yum-utils
+sudo yum-config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo
+sudo yum install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+sudo systemctl start docker
+sudo systemctl enable docker
+
+# 将当前用户加入 docker 组（可选，避免每次使用 sudo）
+sudo usermod -aG docker $USER
+# 重新登录后生效
+```
+
+### 2、配置 Docker 镜像加速（推荐）
 
 在运行 otb-dev.sh 之前，建议配置腾讯云 Docker 镜像加速：
 
@@ -52,9 +100,7 @@ sudo systemctl daemon-reload
 sudo systemctl restart docker
 ```
 
-### 1、准备工作
-
-#### 1.1 启动 Docker 开发容器
+### 3、启动开发容器
 
 首先启动开发容器（**推荐使用 CentOS**）：
 ``` bash
@@ -70,13 +116,17 @@ sudo systemctl restart docker
 
 > **说明：** 容器已预配置好 opentenbase 用户（密码: opentenbase），并配置了 SSH 自信任。
 
-#### 1.2 准备三大件
+### 4、准备三大件
 
-在 opentenbase 用户下，准备以下文件到 `/data/opentenbase/` 目录：
+在容器内切换到 opentenbase 用户，准备以下文件到 `/data/opentenbase/` 目录：
+
+``` bash
+su - opentenbase
+cd /data/opentenbase
+```
 
 **1）下载一键部署工具**
 ``` bash
-cd /data/opentenbase
 wget https://opentenbase-1302252972.cos.ap-nanjing.myqcloud.com/opentenbase_ctl
 chmod +x opentenbase_ctl
 ```
@@ -88,8 +138,9 @@ chmod +x opentenbase_ctl
 wget https://opentenbase-1302252972.cos.ap-nanjing.myqcloud.com/opentenbase-5.21.8-i.x86_64.tar.gz
 ```
 
-方式2: 源码编译后打包
+方式2: 源码编译后打包，具体教程请参考编译 README
 ``` bash
+# 首先编译内核，此处省略
 cd ${INSTALL_PATH}
 tar zcf opentenbase-5.21.8-i.x86_64.tar.gz *
 mv opentenbase-5.21.8-i.x86_64.tar.gz /data/opentenbase/
@@ -130,7 +181,7 @@ level=DEBUG
 
 > **注意：** Docker 单机环境下，节点 IP 使用 `127.0.0.1`，SSH 密码为 `opentenbase`。集中式部署无需 GTM 和协调节点。
 
-#### 1.3 确认文件齐全
+### 5、确认文件齐全
 ``` bash
 [opentenbase@centos-dev ~]$ ls -l /data/opentenbase/
 total 125160
@@ -140,7 +191,7 @@ total 125160
 -rwxr-xr-x 1 opentenbase opentenbase         0 Nov  6 14:23 postgres.conf
 ```
 
-### 2、实例初始化
+### 6、实例初始化
 
 执行安装命令：
 ``` bash
@@ -167,7 +218,7 @@ step 3: Install dn master node ...
  ====== Installation completed successfully  ====== 
 ```
 
-### 3、实例状态查看
+### 7、实例状态查看
 
 ``` bash
 ./opentenbase_ctl status
@@ -209,7 +260,7 @@ postgres=# select * from test;
 (1 row)
 ```
 
-### 4、节点状态查看
+### 8、节点状态查看
 
 指定节点查看：
 ``` bash
@@ -223,7 +274,7 @@ postgres=# select * from test;
 ./opentenbase_ctl status -n dn-master
 ```
 
-### 5、实例停止
+### 9、实例停止
 
 ``` bash
 ./opentenbase_ctl stop
@@ -240,7 +291,7 @@ Stop node dn001(127.0.0.1) Success
 [Result] Total: 1, Success: 1, Failed: 0
 ```
 
-### 6、停止某个节点
+### 10、停止某个节点
 
 ``` bash
 # 指定节点名称
@@ -253,7 +304,7 @@ Stop node dn001(127.0.0.1) Success
 ./opentenbase_ctl stop -n dn-master
 ```
 
-### 7、实例启动
+### 11、实例启动
 
 ``` bash
 ./opentenbase_ctl start
@@ -270,7 +321,7 @@ Start node dn001(127.0.0.1) Success
 [Result] Total: 1, Success: 1, Failed: 0
 ```
 
-### 8、启动某个节点
+### 12、启动某个节点
 
 ``` bash
 # 指定节点名称
@@ -283,7 +334,7 @@ Start node dn001(127.0.0.1) Success
 ./opentenbase_ctl start -n dn-master
 ```
 
-### 9、批量执行 shell 命令
+### 13、批量执行 shell 命令
 
 ``` bash
 ./opentenbase_ctl shell --cmd "ls -l /data"
@@ -305,13 +356,13 @@ drwxr-xr-x 7 opentenbase opentenbase 4096 Sep 17 01:34 opentenbase
 Total: 1, Success: 1
 ```
 
-### 10、执行 scp 命令
+### 14、执行 scp 命令
 
 ``` bash
 ./opentenbase_ctl scp --source-file testfile --dest-path /data/opentenbase/
 ```
 
-### 11、实例删除
+### 15、实例删除
 
 ``` bash
 ./opentenbase_ctl delete
@@ -323,7 +374,7 @@ Total: 1, Success: 1
 Delete node dn0001(127.0.0.1) Success 
 ```
 
-### 12、帮助和指引
+### 16、帮助和指引
 
 ``` bash
 # 查看支持的功能
