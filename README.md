@@ -128,6 +128,8 @@ apt install -y zstd   # Ubuntu/Debian
 
 1. **数据固化在镜像中**：集群数据已在构建时写入镜像，无需 volume。`down` 后重新 `up` 即可恢复初始状态。
 
+2. **内存占用**：整个 4 节点集群空载运行约需 **5.2 GiB** 内存（GTM ~210 MiB，CN/DN 各 ~1.6 GiB）。
+
 3. **重新安装**：如需重新安装集群，先执行 `./opentenbase_ctl delete`，再执行 `./opentenbase_ctl install -c config.ini`。
 
 ## 故障排查
