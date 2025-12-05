@@ -32,37 +32,31 @@ show_usage() {
 Usage: $0 [COMMAND] [OPTIONS]
 
 Commands:
-  up [service]        启动容器 (ubuntu|debian|centos，不指定则启动全部)
-  down [service]      停止并删除容器
-  start [service]     启动已存在的容器
-  stop [service]      停止容器
-  restart [service]   重启容器
-  build [service]     构建镜像
-  rebuild [service]   重新构建镜像 (--no-cache)
-  logs [service]      查看日志
-  status              显示容器状态
-  enter <service>     进入容器 (ubuntu|debian|centos)
-  help                显示帮助
+  up            启动容器
+  down          停止并删除容器
+  start         启动已存在的容器
+  stop          停止容器
+  restart       重启容器
+  build         构建镜像
+  rebuild       重新构建镜像 (--no-cache)
+  logs          查看日志
+  status        显示容器状态
+  enter         进入容器
+  help          显示帮助
 
 Examples:
-  $0 up                    # 启动所有容器
-  $0 up centos             # 只启动 CentOS 容器
-  $0 rebuild centos        # 重新构建 CentOS 镜像
-  $0 enter centos          # 进入 CentOS 容器
-  $0 down                  # 停止并删除所有容器
+  $0 up                    # 启动容器
+  $0 rebuild               # 重新构建镜像
+  $0 enter                 # 进入容器
+  $0 down                  # 停止并删除容器
 
 EOF
 }
 
 # 进入容器
 enter_container() {
-    local service=$1
-    if [ -z "$service" ]; then
-        print_error "请指定容器: ubuntu|debian|centos"
-        exit 1
-    fi
-    print_info "进入 $service 容器..."
-    docker compose exec "$service" bash
+    print_info "进入 centos 容器..."
+    docker compose exec centos bash
 }
 
 
@@ -119,7 +113,7 @@ main() {
             show_status
             ;;
         enter|exec)
-            enter_container "$2"
+            enter_container
             ;;
         help|--help|-h)
             show_usage

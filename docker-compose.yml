@@ -1,34 +1,6 @@
 version: '3.8'
 
 services:
-  ubuntu:
-    build:
-      context: .
-      dockerfile: Dockerfile.ubuntu
-    image: otb-dev-ubuntu:20.04
-    container_name: otb-dev-ubuntu20
-    hostname: ubuntu-dev
-    volumes:
-      - .:/workspace
-    working_dir: /workspace
-    stdin_open: true
-    tty: true
-    command: ["/bin/bash", "-c", "service ssh start && exec tail -f /dev/null"]
-
-  debian:
-    build:
-      context: .
-      dockerfile: Dockerfile.debian
-    image: otb-dev-debian:12
-    container_name: otb-dev-debian12
-    hostname: debian-dev
-    volumes:
-      - .:/workspace
-    working_dir: /workspace
-    stdin_open: true
-    tty: true
-    command: ["/bin/bash", "-c", "service ssh start && exec tail -f /dev/null"]
-
   centos:
     build:
       context: .

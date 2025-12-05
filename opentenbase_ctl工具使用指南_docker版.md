@@ -6,7 +6,7 @@
 本文档基于 Docker 开发环境，使用 `otb-dev.sh` 脚本管理容器。
 
 > **推荐环境：**
-> - 推荐使用 CentOS 7 容器，其他系统的内核安装 tar 包尚未提供，需自行编译打包
+> - 基于 CentOS 7 容器
 > - 推荐在腾讯云服务器上运行，可体验更快的内网镜像源
 
 使用说明如下：
@@ -102,16 +102,16 @@ sudo systemctl restart docker
 
 ### 3、启动开发容器
 
-首先启动开发容器（**推荐使用 CentOS**）：
+启动开发容器：
 ``` bash
 # 构建镜像（首次使用）
-./otb-dev.sh build centos
+./otb-dev.sh build
 
 # 启动容器
-./otb-dev.sh up centos
+./otb-dev.sh up
 
 # 进入容器
-./otb-dev.sh enter centos
+./otb-dev.sh enter
 ```
 
 > **说明：** 容器已预配置好 opentenbase 用户（密码: opentenbase），并配置了 SSH 自信任。
@@ -393,28 +393,16 @@ Delete node dn0001(127.0.0.1) Success
 ./otb-dev.sh status
 
 # 停止容器
-./otb-dev.sh stop centos
+./otb-dev.sh stop
 
 # 重启容器
-./otb-dev.sh restart centos
+./otb-dev.sh restart
 
 # 停止并删除容器
-./otb-dev.sh down centos
+./otb-dev.sh down
 
 # 查看日志
-./otb-dev.sh logs centos
-```
-
-### 多发行版测试
-
-``` bash
-# 启动所有容器
-./otb-dev.sh up
-
-# 分别进入不同容器测试
-./otb-dev.sh enter ubuntu
-./otb-dev.sh enter debian
-./otb-dev.sh enter centos
+./otb-dev.sh logs
 ```
 
 ## 常见问题
