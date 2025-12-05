@@ -136,3 +136,104 @@ cd /data/opentenbase
 # 5. 排查完成后，清理悬空的中间层
 docker image prune -f
 ```
+
+## Docker 离线安装包
+
+本项目提供了多个 Linux 发行版的 Docker 离线安装包，适用于无法访问互联网的服务器环境。
+
+### 支持的系统
+
+| 系统 | 目录 | 包格式 |
+|------|------|--------|
+| Ubuntu 18.04 (Bionic) | `docker-offline-packages/ubuntu-18.04/` | .deb |
+| Ubuntu 20.04 (Focal) | `docker-offline-packages/ubuntu-20.04/` | .deb |
+| Ubuntu 22.04 (Jammy) | `docker-offline-packages/ubuntu-22.04/` | .deb |
+| Debian 11 (Bullseye) | `docker-offline-packages/debian-11/` | .deb |
+| Debian 12 (Bookworm) | `docker-offline-packages/debian-12/` | .deb |
+| CentOS 7 | `docker-offline-packages/centos-7/` | .rpm |
+
+### 包含组件
+
+- docker-ce (Docker Engine)
+- docker-ce-cli (Docker 命令行工具)
+- containerd.io (容器运行时)
+- docker-buildx-plugin (构建扩展)
+- docker-compose-plugin (Compose V2)
+
+### 离线安装方法
+
+**Debian / Ubuntu 系统：**
+
+```bash
+# 1. 将 docker-offline-packages 目录复制到目标服务器
+# 2. 执行安装脚本（根据系统版本选择对应目录）
+cd docker-offline-packages
+sudo ./install-deb.sh ubuntu-22.04   # Ubuntu 22.04
+sudo ./install-deb.sh ubuntu-20.04   # Ubuntu 20.04
+sudo ./install-deb.sh ubuntu-18.04   # Ubuntu 18.04
+sudo ./install-deb.sh debian-12      # Debian 12
+sudo ./install-deb.sh debian-11      # Debian 11
+
+# 3. 启动 Docker 服务
+sudo systemctl start docker
+sudo systemctl enable docker
+```
+
+**CentOS / RHEL 系统：**
+
+```bash
+cd docker-offline-packages
+sudo ./install-rpm.sh centos-7
+sudo systemctl start docker
+sudo systemctl enable docker
+```
+
+### 手动安装
+
+**Debian/Ubuntu:**
+```bash
+cd docker-offline-packages/ubuntu-22.04  # 或其他对应目录
+sudo dpkg -i *.deb
+sudo apt-get install -f -y  # 修复可能的依赖问题
+```
+
+**CentOS/RHEL:**
+```bash
+cd docker-offline-packages/centos-7
+sudo yum localinstall -y *.rpm
+```
+
+### 常用配置
+
+**允许非 root 用户运行 Docker：**
+```bash
+sudo usermod -aG docker $USER
+# 重新登录后生效
+```
+
+**配置镜像加速（可选）：**
+```bash
+sudo mkdir -p /etc/docker
+sudo tee /etc/docker/daemon.json <<EOF
+{
+  "registry-mirrors": ["https://mirror.ccs.tencentyun.com"]
+}
+EOF
+sudo systemctl daemon-reload
+sudo systemctl restart docker
+```
+
+### 更新离线包
+
+如需更新离线包，在有网络的环境中运行：
+
+```bash
+./download_docker_packages.sh all           # 下载所有系统
+./download_docker_packages.sh ubuntu-22.04  # 仅下载指定系统
+```
+
+### 注意事项
+
+1. **系统版本匹配** - 请确保使用与目标系统版本对应的包目录
+2. **架构要求** - 本包仅支持 x86_64 (amd64) 架构
+3. **内核要求** - Docker 需要 Linux 内核 3.10+ (CentOS 7) 或 4.x+ (Ubuntu/Debian)
