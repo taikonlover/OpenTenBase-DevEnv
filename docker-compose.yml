@@ -1,19 +1,81 @@
 version: '3.8'
 
+networks:
+  otb-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
+
 services:
-  otb:
-    build:
-      context: .
-      dockerfile: Dockerfile.centos
-    image: otb-runtime:latest
-    container_name: otb-runtime
-    hostname: otb-runtime
-    volumes:
-      - /data/opentenbase
+  # GTM 节点
+  gtm:
+    image: otb-gtm:installed
+    container_name: otb-gtm
+    hostname: otb-gtm
+    networks:
+      otb-net:
+        ipv4_address: 172.20.0.2
     stdin_open: true
     tty: true
     command: >
       bash -c "/usr/sbin/sshd && 
                sleep 1 && 
-               su - opentenbase -c 'cd /data/opentenbase && ./opentenbase_ctl start' &&
+               su - opentenbase -c 'cd /data/opentenbase && ./opentenbase_ctl start -c config.ini -n gtm0001' &&
+               tail -f /dev/null"
+
+  # CN 协调节点
+  cn:
+    image: otb-cn:installed
+    container_name: otb-cn
+    hostname: otb-cn
+    networks:
+      otb-net:
+        ipv4_address: 172.20.0.3
+    ports:
+      - "11000:11000"
+    stdin_open: true
+    tty: true
+    command: >
+      bash -c "/usr/sbin/sshd && 
+               echo 'Waiting for GTM...' &&
+               while ! (echo > /dev/tcp/172.20.0.2/11000) 2>/dev/null; do sleep 1; done &&
+               echo 'GTM is ready' &&
+               su - opentenbase -c 'cd /data/opentenbase && ./opentenbase_ctl start -c config.ini -n cn0001' &&
+               tail -f /dev/null"
+
+  # DN01 数据节点
+  dn01:
+    image: otb-dn01:installed
+    container_name: otb-dn01
+    hostname: otb-dn01
+    networks:
+      otb-net:
+        ipv4_address: 172.20.0.4
+    stdin_open: true
+    tty: true
+    command: >
+      bash -c "/usr/sbin/sshd && 
+               echo 'Waiting for GTM...' &&
+               while ! (echo > /dev/tcp/172.20.0.2/11000) 2>/dev/null; do sleep 1; done &&
+               echo 'GTM is ready' &&
+               su - opentenbase -c 'cd /data/opentenbase && ./opentenbase_ctl start -c config.ini -n dn0001' &&
+               tail -f /dev/null"
+
+  # DN02 数据节点
+  dn02:
+    image: otb-dn02:installed
+    container_name: otb-dn02
+    hostname: otb-dn02
+    networks:
+      otb-net:
+        ipv4_address: 172.20.0.5
+    stdin_open: true
+    tty: true
+    command: >
+      bash -c "/usr/sbin/sshd && 
+               echo 'Waiting for GTM...' &&
+               while ! (echo > /dev/tcp/172.20.0.2/11000) 2>/dev/null; do sleep 1; done &&
+               echo 'GTM is ready' &&
+               su - opentenbase -c 'cd /data/opentenbase && ./opentenbase_ctl start -c config.ini -n dn0002' &&
                tail -f /dev/null"

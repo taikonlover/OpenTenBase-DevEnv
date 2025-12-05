@@ -110,15 +110,11 @@ RUN echo '' >> /data/opentenbase/.bashrc && \
     echo 'export PATH=/data/opentenbase/install/opentenbase/5.21.8/bin:$PATH' >> /data/opentenbase/.bashrc && \
     chown opentenbase:opentenbase /data/opentenbase/.bashrc
 
-# 在构建阶段安装集群（需要启动 SSH 服务）
-RUN /usr/sbin/sshd && \
-    sleep 2 && \
-    su - opentenbase -c 'cd /data/opentenbase && ./opentenbase_ctl install -c config.ini' && \
-    su - opentenbase -c 'cd /data/opentenbase && ./opentenbase_ctl stop' && \
-    pkill sshd || true
+# 注意: 分布式集群的安装在 otb-dev.sh build 阶段通过多容器协作完成
+# 此 Dockerfile 只构建基础镜像
 
 # 暴露 SSH 端口和数据库端口
-EXPOSE 22 15432
+EXPOSE 22 11003 11000 11001
 
 # 设置工作目录
 WORKDIR /data/opentenbase
