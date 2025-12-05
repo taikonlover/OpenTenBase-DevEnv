@@ -1,16 +1,19 @@
 version: '3.8'
 
 services:
-  centos:
+  otb:
     build:
       context: .
       dockerfile: Dockerfile.centos
-    image: otb-dev-centos:7
-    container_name: otb-dev-centos7
-    hostname: centos-dev
+    image: otb-runtime:latest
+    container_name: otb-runtime
+    hostname: otb-runtime
     volumes:
-      - .:/workspace
-    working_dir: /workspace
+      - /data/opentenbase
     stdin_open: true
     tty: true
-    command: ["/bin/bash", "-c", "/usr/sbin/sshd && exec tail -f /dev/null"]
+    command: >
+      bash -c "/usr/sbin/sshd && 
+               sleep 1 && 
+               su - opentenbase -c 'cd /data/opentenbase && ./opentenbase_ctl start' &&
+               tail -f /dev/null"

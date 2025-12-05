@@ -1,76 +1,138 @@
-# OTB Development Environment
+# OpenTenBase Runtime
 
-基于 Docker 的多发行版 C++ 开发环境，支持 Ubuntu 20.04、Debian 12 和 CentOS 7。
+基于 Docker 的 OpenTenBase 集中式集群运行时环境，开箱即用。
+
+## 特性
+
+- **预装集群**：镜像已内置完整的 OpenTenBase 集中式集群
+- **一键启动**：容器启动后集群自动运行
+- **快速进入**：自动切换用户并显示集群状态
 
 ## 快速开始
 
 ```bash
-# 构建镜像
+# 构建镜像（首次使用，约需几分钟）
 ./otb-dev.sh build
 
-# 启动容器
-./otb-dev.sh up ubuntu    # 启动 Ubuntu 容器
-./otb-dev.sh up           # 启动所有容器
+# 启动容器（集群自动启动）
+./otb-dev.sh up
 
-# 进入容器
-./otb-dev.sh enter ubuntu
-
-# 查看状态
-./otb-dev.sh status
-
-# 停止容器
-./otb-dev.sh stop ubuntu
-./otb-dev.sh down         # 停止并删除所有容器
+# 进入容器（自动显示状态，直接可用）
+./otb-dev.sh enter
 ```
 
-## 可用命令
-
-| 命令 | 说明 |
-|------|------|
-| `up [service]` | 启动容器 (ubuntu/debian/centos，不指定则全部) |
-| `down [service]` | 停止并删除容器 |
-| `start [service]` | 启动已存在的容器 |
-| `stop [service]` | 停止容器 |
-| `build [service]` | 构建镜像 |
-| `rebuild [service]` | 无缓存重新构建 |
-| `enter <service>` | 进入容器 |
-| `logs [service]` | 查看日志 |
-| `status` | 查看状态 |
-
-## 预装开发工具
-
-- **编译器**: gcc, g++
-- **构建工具**: make, cmake, autoconf, automake, libtool
-- **调试工具**: gdb, valgrind
-- **其他**: git, vim, curl, wget, pkg-config
-- **开发库**: libssl-dev, zlib1g-dev
-
-## 自定义配置
-
-### 修改工作目录挂载
-
-编辑 `docker-compose.yml` 中的 volumes：
-
-```yaml
-volumes:
-  - /your/custom/path:/workspace
+进入后直接连接数据库：
+```bash
+psql -h 127.0.0.1 -p 11000 -U opentenbase postgres
 ```
 
-### 添加额外的开发工具
+## 集群管理
 
-编辑对应的 Dockerfile，添加需要的包，然后重新构建：
+进入容器后，可使用 `opentenbase_ctl` 管理集群：
 
 ```bash
-./otb-dev.sh rebuild ubuntu
+# 查看集群状态
+./opentenbase_ctl status
+
+# 停止集群
+./opentenbase_ctl stop
+
+# 启动集群
+./opentenbase_ctl start
+
+# 删除集群（数据会丢失）
+./opentenbase_ctl delete
+
+# 重新安装集群
+./opentenbase_ctl install -c config.ini
 ```
 
-## 故障排除
+## 集群配置
+
+默认配置（`config.ini`）：
+- 实例名：`test_cluster01`
+- 类型：集中式（centralized）
+- 数据节点端口：`11000`
+- SSH 用户/密码：`opentenbase/opentenbase`
+
+## 镜像导出与导入
+
+构建好的镜像可以导出分享给他人使用，无需重新构建。
+
+### gzip 格式（默认）
 
 ```bash
-# 镜像构建失败，清理缓存后重建
-docker system prune -f
-./otb-dev.sh rebuild
+# 导出镜像
+./otb-dev.sh export
 
-# 查看容器日志
-./otb-dev.sh logs ubuntu
+# 导入镜像
+./otb-dev.sh import
+```
+
+### zstd 格式（更快，推荐）
+
+```bash
+# 需要先安装 zstd
+yum install -y zstd   # CentOS/RHEL
+apt install -y zstd   # Ubuntu/Debian
+
+# 导出镜像（速度更快，压缩率更好）
+./otb-dev.sh export-zstd
+
+# 导入镜像
+./otb-dev.sh import-zstd
+```
+
+导入后直接使用：
+```bash
+./otb-dev.sh up
+./otb-dev.sh enter
+```
+
+## 注意事项
+
+1. **数据持久化**：已配置匿名卷挂载 `/data/opentenbase`，容器删除后数据仍保留（除非使用 `docker compose down -v`）。
+
+2. **端口映射**：如需从宿主机访问数据库，请在 `docker-compose.yml` 中添加端口映射：
+   ```yaml
+   ports:
+     - "11000:11000"
+   ```
+
+3. **重新安装**：如需重新安装集群，先执行 `./opentenbase_ctl delete`，再执行 `./opentenbase_ctl install -c config.ini`。
+
+## 故障排查
+
+### 构建失败时查看日志
+
+如果镜像构建过程中集群安装步骤失败，可以进入中间层查看日志：
+
+```bash
+# 构建失败时输出类似：
+# => ERROR [otb 20/21] RUN /usr/sbin/sshd && ...
+# ------
+#  > [otb 20/21] RUN /usr/sbin/sshd && ...
+# ------
+# Dockerfile.centos:68
+# ...
+
+# 1. 查看悬空镜像层（构建失败会留下中间层）
+docker images -f "dangling=true"
+# REPOSITORY   TAG       IMAGE ID       CREATED          SIZE
+# <none>       <none>    a1b2c3d4e5f6   2 minutes ago    1.2GB
+
+# 2. 从该层启动临时容器
+docker run --rm -it a1b2c3d4e5f6 bash
+
+# 3. 在容器内查看日志
+ls /data/opentenbase/logs/
+cat /data/opentenbase/logs/opentenbase_ctl.log
+
+# 4. 或者手动执行安装命令查看实时输出
+su - opentenbase
+cd /data/opentenbase
+./opentenbase_ctl install -c config.ini
+
+# 5. 排查完成后，清理悬空的中间层
+docker image prune -f
 ```
