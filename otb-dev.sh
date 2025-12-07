@@ -187,22 +187,6 @@ BUILDEOF
     
     docker exec ${GTM_CONTAINER} su - opentenbase -c 'cd /data/opentenbase && ./opentenbase_ctl install -c config.ini'
     
-    # TODO: 待 opentenbase_ctl 修复后移除此 workaround
-    # Bug: opentenbase_ctl install 配置了 postgresql.conf 中的 forward_port = 11002，
-    # 但执行 CREATE NODE 时未设置 FORWARD_PORT 参数，导致 pgxc_node.node_forward_port = 0
-    # 问题表现: CN 无法向 DN 发送 SQL，INSERT 时报错 "terminating connection due to administrator command"
-    # 相关源码: src/cluster/cluster.cpp:196 (生成 CREATE NODE 命令处)
-    print_info "修复 pgxc_node 表中的 node_forward_port (opentenbase_ctl bug workaround)..."
-    local FIX_SQL="UPDATE pgxc_node SET node_forward_port = 11002 WHERE node_type IN ('D', 'C'); SELECT pgxc_pool_reload();"
-    local PSQL_ENV="export LD_LIBRARY_PATH=/data/opentenbase/install/opentenbase/5.21.8/lib && export PATH=/data/opentenbase/install/opentenbase/5.21.8/bin:\${PATH}"
-    
-    # 修复 CN 节点
-    docker exec otb-cn su - opentenbase -c "${PSQL_ENV} && psql -h 172.20.0.3 -p 11000 -U opentenbase postgres -c \"${FIX_SQL}\""
-    # 修复 DN01 节点
-    docker exec otb-dn01 su - opentenbase -c "${PSQL_ENV} && psql -h 127.0.0.1 -p 11000 -U opentenbase postgres -c 'SET allow_dml_on_datanode = on;' -c \"${FIX_SQL}\""
-    # 修复 DN02 节点
-    docker exec otb-dn02 su - opentenbase -c "${PSQL_ENV} && psql -h 127.0.0.1 -p 11000 -U opentenbase postgres -c 'SET allow_dml_on_datanode = on;' -c \"${FIX_SQL}\""
-    
     print_info "停止集群..."
     docker exec ${GTM_CONTAINER} su - opentenbase -c 'cd /data/opentenbase && ./opentenbase_ctl stop' || true
     
