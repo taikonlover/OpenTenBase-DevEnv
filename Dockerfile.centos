@@ -17,14 +17,39 @@ RUN yum install -y centos-release-scl centos-release-scl-rh && \
     yum clean all && \
     yum makecache fast
 
-# 安装开发工具和 SSH server
+# 安装 EPEL 仓库并配置腾讯云镜像源
+RUN yum install -y epel-release && \
+    sed -i 's|^metalink=|#metalink=|g' /etc/yum.repos.d/epel*.repo && \
+    sed -i 's|^#baseurl=|baseurl=|g' /etc/yum.repos.d/epel*.repo && \
+    sed -i 's|download.fedoraproject.org/pub|mirrors.cloud.tencent.com|g' /etc/yum.repos.d/epel*.repo && \
+    sed -i 's|download.example/pub|mirrors.cloud.tencent.com|g' /etc/yum.repos.d/epel*.repo && \
+    yum clean all && \
+    yum makecache fast
+
+# 安装 OpenTenBase 依赖和开发工具
 RUN yum install -y \
+    # 编译器 (GCC 7)
     devtoolset-7-gcc \
     devtoolset-7-gcc-c++ \
     devtoolset-7-binutils \
-    make \
-    cmake \
+    # OpenTenBase 依赖
     git \
+    sudo \
+    make \
+    readline-devel \
+    zlib-devel \
+    openssl-devel \
+    uuid-devel \
+    bison \
+    flex \
+    cmake \
+    postgresql-devel \
+    libssh2-devel \
+    sshpass \
+    libcurl-devel \
+    libxml2-devel \
+    libzstd-devel \
+    # 其他开发工具
     vim \
     gdb \
     valgrind \
@@ -34,12 +59,7 @@ RUN yum install -y \
     libtool \
     curl \
     wget \
-    openssl-devel \
-    zlib-devel \
-    sshpass \
-    sudo \
     passwd \
-    libssh2-devel \
     openssh-server \
     iproute \
     net-tools \
