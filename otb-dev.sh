@@ -42,6 +42,10 @@ Commands:
   logs          查看日志
   status        显示容器状态
   enter         进入容器
+  export        导出镜像 (gzip)
+  export-zstd   导出镜像 (zstd, 更快)
+  import        导入镜像 (gzip)
+  import-zstd   导入镜像 (zstd)
   help          显示帮助
 
 Examples:
@@ -49,14 +53,65 @@ Examples:
   $0 rebuild               # 重新构建镜像
   $0 enter                 # 进入容器
   $0 down                  # 停止并删除容器
+  $0 export                # 导出镜像
 
 EOF
 }
 
-# 进入容器
+# 进入容器 (以 opentenbase 用户身份)
 enter_container() {
-    print_info "进入 centos 容器..."
-    docker compose exec centos bash
+    print_info "进入 centos 容器 (opentenbase 用户)..."
+    docker compose exec -u opentenbase -w /data/opentenbase centos bash
+}
+
+# 镜像名称
+IMAGE_NAME="otb-dev-centos:7"
+EXPORT_FILE="otb-dev-centos.tar"
+
+# 导出镜像 (gzip)
+export_image() {
+    print_info "导出镜像 ${IMAGE_NAME} (gzip)..."
+    docker save ${IMAGE_NAME} | gzip > ${EXPORT_FILE}.gz
+    print_info "导出完成: ${EXPORT_FILE}.gz"
+    ls -lh ${EXPORT_FILE}.gz
+}
+
+# 导出镜像 (zstd)
+export_image_zstd() {
+    if ! command -v zstd &> /dev/null; then
+        print_error "zstd 未安装，请先安装: yum install -y zstd 或 apt install -y zstd"
+        exit 1
+    fi
+    print_info "导出镜像 ${IMAGE_NAME} (zstd)..."
+    docker save ${IMAGE_NAME} | zstd -T0 > ${EXPORT_FILE}.zst
+    print_info "导出完成: ${EXPORT_FILE}.zst"
+    ls -lh ${EXPORT_FILE}.zst
+}
+
+# 导入镜像 (gzip)
+import_image() {
+    if [ ! -f "${EXPORT_FILE}.gz" ]; then
+        print_error "文件不存在: ${EXPORT_FILE}.gz"
+        exit 1
+    fi
+    print_info "导入镜像 (gzip)..."
+    gunzip -c ${EXPORT_FILE}.gz | docker load
+    print_info "导入完成"
+}
+
+# 导入镜像 (zstd)
+import_image_zstd() {
+    if [ ! -f "${EXPORT_FILE}.zst" ]; then
+        print_error "文件不存在: ${EXPORT_FILE}.zst"
+        exit 1
+    fi
+    if ! command -v zstd &> /dev/null; then
+        print_error "zstd 未安装，请先安装: yum install -y zstd 或 apt install -y zstd"
+        exit 1
+    fi
+    print_info "导入镜像 (zstd)..."
+    zstd -d -c ${EXPORT_FILE}.zst | docker load
+    print_info "导入完成"
 }
 
 
@@ -72,7 +127,7 @@ main() {
         up)
             shift
             print_info "启动容器..."
-            docker compose up -d "$@"
+            docker compose up -d --build "$@"
             show_status
             ;;
         down)
@@ -114,6 +169,18 @@ main() {
             ;;
         enter|exec)
             enter_container
+            ;;
+        export)
+            export_image
+            ;;
+        export-zstd)
+            export_image_zstd
+            ;;
+        import)
+            import_image
+            ;;
+        import-zstd)
+            import_image_zstd
             ;;
         help|--help|-h)
             show_usage

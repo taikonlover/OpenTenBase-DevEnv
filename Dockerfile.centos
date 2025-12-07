@@ -1,7 +1,7 @@
 FROM centos:7
 
 LABEL maintainer="OTB Development Team"
-LABEL description="CentOS 7 development environment with C++ and build tools"
+LABEL description="OpenTenBase development environment - ready to compile"
 
 # 切换到腾讯云镜像源
 RUN sed -i 's|^mirrorlist=|#mirrorlist=|g' /etc/yum.repos.d/CentOS-*.repo && \
@@ -17,14 +17,39 @@ RUN yum install -y centos-release-scl centos-release-scl-rh && \
     yum clean all && \
     yum makecache fast
 
-# 安装开发工具和 SSH server
+# 安装 EPEL 仓库并配置腾讯云镜像源
+RUN yum install -y epel-release && \
+    sed -i 's|^metalink=|#metalink=|g' /etc/yum.repos.d/epel*.repo && \
+    sed -i 's|^#baseurl=|baseurl=|g' /etc/yum.repos.d/epel*.repo && \
+    sed -i 's|download.fedoraproject.org/pub|mirrors.cloud.tencent.com|g' /etc/yum.repos.d/epel*.repo && \
+    sed -i 's|download.example/pub|mirrors.cloud.tencent.com|g' /etc/yum.repos.d/epel*.repo && \
+    yum clean all && \
+    yum makecache fast
+
+# 安装 OpenTenBase 依赖和开发工具
 RUN yum install -y \
+    # 编译器 (GCC 7)
     devtoolset-7-gcc \
     devtoolset-7-gcc-c++ \
     devtoolset-7-binutils \
-    make \
-    cmake \
+    # OpenTenBase 依赖 (参考 README_ZH.md)
     git \
+    sudo \
+    make \
+    readline-devel \
+    zlib-devel \
+    openssl-devel \
+    uuid-devel \
+    bison \
+    flex \
+    cmake \
+    postgresql-devel \
+    libssh2-devel \
+    sshpass \
+    libcurl-devel \
+    libxml2-devel \
+    libzstd-devel \
+    # 其他开发工具
     vim \
     gdb \
     valgrind \
@@ -34,12 +59,7 @@ RUN yum install -y \
     libtool \
     curl \
     wget \
-    openssl-devel \
-    zlib-devel \
-    sshpass \
-    sudo \
     passwd \
-    libssh2-devel \
     openssh-server \
     iproute \
     net-tools \
@@ -89,11 +109,48 @@ RUN mkdir -p /data/opentenbase/.ssh && \
     echo 'Host *' > /data/opentenbase/.ssh/config && \
     echo '    StrictHostKeyChecking no' >> /data/opentenbase/.ssh/config && \
     echo '    UserKnownHostsFile /dev/null' >> /data/opentenbase/.ssh/config && \
+    echo '    LogLevel ERROR' >> /data/opentenbase/.ssh/config && \
     chmod 600 /data/opentenbase/.ssh/config && \
     chown -R opentenbase:opentenbase /data/opentenbase/.ssh
 
-# 暴露 SSH 端口
-EXPOSE 22
+# 切换到 opentenbase 用户进行源码操作
+USER opentenbase
+WORKDIR /data/opentenbase
+
+# 设置环境变量
+ENV SOURCECODE_PATH=/data/opentenbase/OpenTenBase
+ENV INSTALL_PATH=/data/opentenbase/install
+
+# Clone OpenTenBase 源码
+RUN git clone https://github.com/OpenTenBase/OpenTenBase.git
+
+# 执行 configure
+RUN source /opt/rh/devtoolset-7/enable && \
+    cd ${SOURCECODE_PATH} && \
+    chmod +x configure* && \
+    ./configure --prefix=${INSTALL_PATH}/opentenbase_bin_v5.0 \
+        --enable-user-switch \
+        --with-libxml \
+        --disable-license \
+        --with-openssl \
+        --with-ossp-uuid \
+        CFLAGS="-g" \
+        LDFLAGS="-L/usr/lib64" \
+        CPPFLAGS="-I/usr/include"
+
+# 配置 opentenbase 用户的环境变量
+RUN echo '' >> ~/.bashrc && \
+    echo '# OpenTenBase 环境变量' >> ~/.bashrc && \
+    echo 'source /opt/rh/devtoolset-7/enable' >> ~/.bashrc && \
+    echo 'export SOURCECODE_PATH=/data/opentenbase/OpenTenBase' >> ~/.bashrc && \
+    echo 'export INSTALL_PATH=/data/opentenbase/install' >> ~/.bashrc && \
+    echo 'export PG_HOME=${INSTALL_PATH}/opentenbase_bin_v5.0' >> ~/.bashrc && \
+    echo 'export PATH="$PATH:$PG_HOME/bin"' >> ~/.bashrc && \
+    echo 'export LD_LIBRARY_PATH="$LD_LIBRARY_PATH:$PG_HOME/lib"' >> ~/.bashrc && \
+    echo 'export LC_ALL=C' >> ~/.bashrc
 
 # 设置工作目录
-WORKDIR /workspace
+WORKDIR /data/opentenbase
+
+# 默认以 opentenbase 用户运行
+USER opentenbase

@@ -8,9 +8,10 @@ services:
     image: otb-dev-centos:7
     container_name: otb-dev-centos7
     hostname: centos-dev
+    user: root
     volumes:
       - .:/workspace
-    working_dir: /workspace
+    working_dir: /data/opentenbase
     stdin_open: true
     tty: true
     command: ["/bin/bash", "-c", "/usr/sbin/sshd && exec tail -f /dev/null"]
