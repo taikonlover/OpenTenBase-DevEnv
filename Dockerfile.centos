@@ -43,12 +43,14 @@ RUN yum install -y \
     bison \
     flex \
     cmake \
-    postgresql-devel \
     libssh2-devel \
     sshpass \
     libcurl-devel \
     libxml2-devel \
     libzstd-devel \
+    libzstd-static \
+    lz4-devel \
+    lz4-static \
     # 其他开发工具
     vim \
     gdb \
@@ -78,6 +80,11 @@ RUN echo 'source /opt/rh/devtoolset-7/enable' > /etc/profile.d/devtoolset-7.sh &
 
 # 创建 /data 目录
 RUN mkdir -p /data
+
+# 创建 /usr/local/lib 目录并软链接静态库到 configure 期望的路径
+RUN mkdir -p /usr/local/lib && \
+    ln -s /usr/lib64/libzstd.a /usr/local/lib/libzstd.a && \
+    ln -s /usr/lib64/liblz4.a /usr/local/lib/liblz4.a
 
 # 创建 opentenbase 用户（密码: opentenbase）
 RUN useradd -d /data/opentenbase -s /bin/bash -m opentenbase && \
