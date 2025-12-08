@@ -1,8 +1,8 @@
 # OpenTenBase 开发环境
 
-基于 Docker 的 OpenTenBase 开发环境。
+基于 Docker 的 OpenTenBase 开发环境，提供开箱即用的集群和完整的开发工具链。
 
-## 开箱即用的集群
+## Quick Start
 
 如果你只想快速体验 OpenTenBase，无需编译，可直接使用以下预配置的集群：
 
@@ -10,12 +10,6 @@
 |------|------|------|
 | [example-distributed](../../tree/example-distributed) | **分布式集群** | 1 GTM + 1 CN + 2 DN |
 | [example-centralized](../../tree/example-centralized) | **集中式实例** | 单节点 |
-
-这些分支提供：
-- ✅ 预编译的安装包
-- ✅ 完整的配置文件
-- ✅ 一键启动脚本
-- ✅ 启动后即可连接数据库
 
 ```bash
 # 切换到示例分支
@@ -32,7 +26,7 @@ git checkout example-centralized   # 集中式实例
 psql -h 172.20.0.3 -p 11000 -U opentenbase postgres
 ```
 
-### 开发环境（当前分支）
+## 开发环境（当前分支）
 
 从源码编译 OpenTenBase：
 
@@ -52,7 +46,7 @@ make install
 
 ### 1. 预配置模式（默认）
 
-已自动执行 configure，可直接编译：
+在 Docker build 阶段自动执行 configure，可直接尝试编译：
 ```bash
 ./otb-dev.sh up
 ./otb-dev.sh enter
@@ -62,7 +56,7 @@ make install
 
 ### 2. 基础模式
 
-不执行 configure，适合自定义配置：
+不执行 configure，可完整体验手动编译流程：
 ```bash
 ./otb-dev.sh up base
 ./otb-dev.sh enter
@@ -76,6 +70,26 @@ make install
 make -j$(nproc)
 make install
 ```
+
+## 离线安装支持
+
+本项目提供 Docker 离线安装包下载工具，支持在无网络环境下部署 Docker。`
+
+1. 将 `docker-offline-packages` 目录拷贝到目标机器
+
+2. 在离线机器上安装：
+   ```bash
+   # Debian/Ubuntu
+   cd docker-offline-packages
+   sudo ./install-deb.sh ./ubuntu-22.04
+   
+   # CentOS/RHEL
+   sudo ./install-rpm.sh ./centos-7
+   
+   # 启动 Docker
+   sudo systemctl start docker
+   sudo systemctl enable docker
+   ```
 
 ## 常用命令
 
@@ -96,15 +110,6 @@ make install
 | `SOURCECODE_PATH` | `/data/opentenbase/OpenTenBase` |
 | `INSTALL_PATH` | `/data/opentenbase/install` |
 | `PG_HOME` | `/data/opentenbase/install/opentenbase_bin_v5.0` |
-
-## 目录结构
-
-```
-/data/opentenbase/
-├── OpenTenBase/          # 源码目录
-├── install/              # 安装目录
-└── .ssh/                 # SSH 配置
-```
 
 ## 镜像导出/导入
 
