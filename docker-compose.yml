@@ -5,7 +5,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.centos
-    image: otb-dev-centos:7
+      args:
+        RUN_CONFIGURE: "${RUN_CONFIGURE:-true}"  # 默认执行 configure
+    image: "${IMAGE_TAG:-otb-dev-centos:7}"  # 通过环境变量控制镜像名
     container_name: otb-dev-centos7
     hostname: centos-dev
     user: root

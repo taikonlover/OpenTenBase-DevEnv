@@ -19,7 +19,9 @@
 
 ```bash
 # 切换到示例分支
-git checkout example-distributed  # 或 example-centralized
+git checkout example-distributed  # 分布式集群
+# 或
+git checkout example-centralized   # 集中式实例
 
 # 启动集群
 ./otb-dev.sh build
@@ -30,64 +32,64 @@ git checkout example-distributed  # 或 example-centralized
 psql -h 172.20.0.3 -p 11000 -U opentenbase postgres
 ```
 
----
+### 开发环境（当前分支）
 
-## 开发环境 (当前分支)
-
-本分支提供编译环境，适合需要修改源码或从头编译的开发者。
-
-### 特性
-
-- **依赖齐全**：已安装所有 OpenTenBase 编译所需依赖
-- **源码就绪**：已 clone 并 configure 好的源码
-- **用户配置**：以 `opentenbase` 用户身份运行
-- **SSH 就绪**：已配置 SSH 自信任，支持集群部署
-
-### 快速开始
+从源码编译 OpenTenBase：
 
 ```bash
-# 构建镜像
-./otb-dev.sh build
-
-# 启动容器
+# 构建并启动（预配置模式）
 ./otb-dev.sh up
 
-# 进入容器 (opentenbase 用户)
+# 进入容器
 ./otb-dev.sh enter
+
+# 容器内直接编译
+make -j$(nproc)
+make install
 ```
 
-### 编译 OpenTenBase
+## 使用模式
 
-进入容器后：
+### 1. 预配置模式（默认）
 
+已自动执行 configure，可直接编译：
 ```bash
-# 环境变量已自动配置，直接编译
-cd $SOURCECODE_PATH
+./otb-dev.sh up
+./otb-dev.sh enter
 make -j$(nproc)
 make install
-
-# 编译 contrib
-cd contrib
-make -j$(nproc)
-make install
-
-# 创建安装包
-cd $PG_HOME
-tar -zcf $INSTALL_PATH/opentenbase-5.21.8-i.x86_64.tar.gz *
 ```
 
-### 常用命令
+### 2. 基础模式
+
+不执行 configure，适合自定义配置：
+```bash
+./otb-dev.sh up base
+./otb-dev.sh enter
+./configure --prefix=$INSTALL_PATH/opentenbase_bin_v5.0 \
+    --enable-user-switch \
+    --with-libxml \
+    --disable-license \
+    --with-openssl \
+    --with-ossp-uuid \
+    CFLAGS="-g"
+make -j$(nproc)
+make install
+```
+
+## 常用命令
 
 | 命令 | 说明 |
 |------|------|
-| `./otb-dev.sh up` | 启动容器 |
-| `./otb-dev.sh down` | 停止并删除容器 |
-| `./otb-dev.sh enter` | 进入容器 (opentenbase 用户) |
+| `./otb-dev.sh up` | 启动容器（预配置模式） |
+| `./otb-dev.sh up base` | 启动容器（基础模式） |
+| `./otb-dev.sh enter` | 进入容器 |
 | `./otb-dev.sh build` | 构建镜像 |
-| `./otb-dev.sh rebuild` | 无缓存重新构建 |
+| `./otb-dev.sh down` | 停止并删除容器 |
 | `./otb-dev.sh status` | 查看状态 |
+| `./otb-dev.sh export` | 导出镜像 |
 
-### 环境变量
+## 环境变量
 
 | 变量 | 值 |
 |------|------|
@@ -95,26 +97,29 @@ tar -zcf $INSTALL_PATH/opentenbase-5.21.8-i.x86_64.tar.gz *
 | `INSTALL_PATH` | `/data/opentenbase/install` |
 | `PG_HOME` | `/data/opentenbase/install/opentenbase_bin_v5.0` |
 
-### 目录结构
+## 目录结构
 
 ```
 /data/opentenbase/
-├── OpenTenBase/          # 源码目录 (已 configure)
+├── OpenTenBase/          # 源码目录
 ├── install/              # 安装目录
-│   └── opentenbase_bin_v5.0/  # 编译后的二进制文件
-└── .ssh/                 # SSH 配置 (已配置自信任)
+└── .ssh/                 # SSH 配置
 ```
 
-### 用户信息
+## 镜像导出/导入
 
-| 项目 | 值 |
-|------|------|
-| 用户名 | `opentenbase` |
-| 密码 | `opentenbase` |
-| 主目录 | `/data/opentenbase` |
-| sudo | 无密码 |
+```bash
+# 导出镜像
+./otb-dev.sh export
 
-### 故障排除
+# 使用 zstd 格式（更快）
+./otb-dev.sh export-zstd
+
+# 导入镜像
+./otb-dev.sh import
+```
+
+## 故障排除
 
 ```bash
 # 清理缓存后重建
@@ -123,7 +128,4 @@ docker system prune -f
 
 # 查看容器日志
 ./otb-dev.sh logs
-
-# 以 root 身份进入容器
-docker compose exec centos bash
 ```
