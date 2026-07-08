@@ -37,3 +37,7 @@ docs/
 tmp/
 temp/
 *.tmp
+
+# Offline docker packages
+docker-offline-packages/
+download_docker_packages.sh

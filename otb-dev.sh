@@ -29,11 +29,19 @@ print_info() { echo -e "${GREEN}[INFO]${NC} $1"; }
 print_warn() { echo -e "${YELLOW}[WARN]${NC} $1"; }
 print_error() { echo -e "${RED}[ERROR]${NC} $1"; }
 
+compose_cmd() {
+    if command -v docker-compose &>/dev/null; then
+        docker-compose "$@"
+    else
+        docker compose "$@"
+    fi
+}
+
 # 显示状态
 show_status() {
     print_info "OpenTenBase Distributed Cluster Status:"
     echo ""
-    docker compose ps
+    compose_cmd ps
 }
 
 # 显示帮助
@@ -59,10 +67,10 @@ Commands:
   help          显示帮助
 
 Cluster Architecture:
-  GTM  (172.20.0.2) - 全局事务管理器
-  CN   (172.20.0.3) - 协调节点 (端口 11000 映射到宿主机)
-  DN01 (172.20.0.4) - 数据节点 1
-  DN02 (172.20.0.5) - 数据节点 2
+  GTM  (172.38.0.2) - 全局事务管理器
+  CN   (172.38.0.3) - 协调节点 (端口 11000 映射到宿主机)
+  DN01 (172.38.0.4) - 数据节点 1
+  DN02 (172.38.0.5) - 数据节点 2
 
 Examples:
   $0 build                 # 构建分布式集群镜像
@@ -114,7 +122,7 @@ networks:
     driver: bridge
     ipam:
       config:
-        - subnet: 172.20.0.0/24
+        - subnet: 172.38.0.0/24
 
 services:
   gtm:
@@ -123,7 +131,7 @@ services:
     hostname: otb-gtm
     networks:
       otb-net:
-        ipv4_address: 172.20.0.2
+        ipv4_address: 172.38.0.2
     stdin_open: true
     tty: true
     command: bash -c "/usr/sbin/sshd && tail -f /dev/null"
@@ -134,7 +142,7 @@ services:
     hostname: otb-cn
     networks:
       otb-net:
-        ipv4_address: 172.20.0.3
+        ipv4_address: 172.38.0.3
     stdin_open: true
     tty: true
     command: bash -c "/usr/sbin/sshd && tail -f /dev/null"
@@ -145,7 +153,7 @@ services:
     hostname: otb-dn01
     networks:
       otb-net:
-        ipv4_address: 172.20.0.4
+        ipv4_address: 172.38.0.4
     stdin_open: true
     tty: true
     command: bash -c "/usr/sbin/sshd && tail -f /dev/null"
@@ -156,17 +164,17 @@ services:
     hostname: otb-dn02
     networks:
       otb-net:
-        ipv4_address: 172.20.0.5
+        ipv4_address: 172.38.0.5
     stdin_open: true
     tty: true
     command: bash -c "/usr/sbin/sshd && tail -f /dev/null"
 BUILDEOF
 
     # 清理可能存在的旧容器
-    docker compose -f docker-compose.build.yml down 2>/dev/null || true
+    compose_cmd -f docker-compose.build.yml down 2>/dev/null || true
     
     # 启动所有容器
-    docker compose -f docker-compose.build.yml up -d
+    compose_cmd -f docker-compose.build.yml up -d
     
     print_info "等待 SSH 服务就绪..."
     sleep 3
@@ -176,7 +184,7 @@ BUILDEOF
         print_info "检查 $container SSH..."
         if ! wait_for_ssh $container; then
             print_error "$container SSH 未就绪"
-            docker compose -f docker-compose.build.yml down
+            compose_cmd -f docker-compose.build.yml down
             rm -f docker-compose.build.yml
             exit 1
         fi
@@ -186,7 +194,13 @@ BUILDEOF
     print_info "在 GTM 容器执行 opentenbase_ctl install..."
     
     docker exec ${GTM_CONTAINER} su - opentenbase -c 'cd /data/opentenbase && ./opentenbase_ctl install -c config.ini'
-    
+
+    # Fix GTM thread limit on 512-CPU machines
+    docker exec ${GTM_CONTAINER} bash -c "
+        echo 'scale_factor_threads = 0' >> /data/opentenbase/run/instance/test_cluster01/gtm0001/data/gtm.conf
+        echo 'worker_thread_number = 8' >> /data/opentenbase/run/instance/test_cluster01/gtm0001/data/gtm.conf
+    " || true
+
     print_info "停止集群..."
     docker exec ${GTM_CONTAINER} su - opentenbase -c 'cd /data/opentenbase && ./opentenbase_ctl stop' || true
     
@@ -214,7 +228,7 @@ BUILDEOF
     docker commit otb-dn02 otb-dn02:installed
     
     print_info "========== 阶段 5: 清理临时容器 =========="
-    docker compose -f docker-compose.build.yml down
+    compose_cmd -f docker-compose.build.yml down
     rm -f docker-compose.build.yml
     
     # 更新 docker-compose.yml 使用各自的镜像（无 volume，数据固化在镜像中）
@@ -227,7 +241,7 @@ networks:
     driver: bridge
     ipam:
       config:
-        - subnet: 172.20.0.0/24
+        - subnet: 172.38.0.0/24
 
 services:
   # GTM 节点
@@ -237,12 +251,15 @@ services:
     hostname: otb-gtm
     networks:
       otb-net:
-        ipv4_address: 172.20.0.2
+        ipv4_address: 172.38.0.2
     stdin_open: true
     tty: true
+    cpus: 4
     command: >
-      bash -c "/usr/sbin/sshd && 
-               sleep 1 && 
+      bash -c "/usr/sbin/sshd &&
+               echo 'scale_factor_threads = 0' >> /data/opentenbase/run/instance/test_cluster01/gtm0001/data/gtm.conf &&
+               echo 'worker_thread_number = 8' >> /data/opentenbase/run/instance/test_cluster01/gtm0001/data/gtm.conf &&
+               sleep 1 &&
                su - opentenbase -c 'cd /data/opentenbase && ./opentenbase_ctl start -c config.ini -n gtm0001' &&
                tail -f /dev/null"
 
@@ -253,17 +270,48 @@ services:
     hostname: otb-cn
     networks:
       otb-net:
-        ipv4_address: 172.20.0.3
+        ipv4_address: 172.38.0.3
     ports:
       - "11000:11000"
     stdin_open: true
     tty: true
-    command: >
-      bash -c "/usr/sbin/sshd && 
+    cpus: 4
+    command: |
+      bash -c "export LD_LIBRARY_PATH=/data/opentenbase/install/opentenbase/5.21.8/lib &&
+               export PATH=/data/opentenbase/install/opentenbase/5.21.8/bin:$$PATH &&
+               /usr/sbin/sshd &&
                echo 'Waiting for GTM...' &&
-               while ! (echo > /dev/tcp/172.20.0.2/11000) 2>/dev/null; do sleep 1; done &&
-               echo 'GTM is ready' &&
+               while ! (echo > /dev/tcp/otb-gtm/11000) 2>/dev/null; do sleep 1; done &&
+               echo 'GTM ready, starting CN...' &&
                su - opentenbase -c 'cd /data/opentenbase && ./opentenbase_ctl start -c config.ini -n cn0001' &&
+               echo 'Waiting for DNs...' &&
+               for ip in otb-dn01 otb-dn02; do
+                   while ! (echo > /dev/tcp/$$ip/11000) 2>/dev/null; do sleep 1; done
+               done &&
+               echo 'Registering CN and cross-DN on each DN...' &&
+               PGPASSWORD=opentenbase psql -h otb-dn01 -p 11000 -U opentenbase -d postgres -c \"CREATE NODE cn0001 WITH (TYPE='coordinator', HOST='otb-cn', PORT=11000);\" 2>/dev/null; PGPASSWORD=opentenbase psql -h otb-dn01 -p 11000 -U opentenbase -d postgres -c \"CREATE NODE dn0002 WITH (TYPE='datanode', HOST='otb-dn02', PORT=11000);\" 2>/dev/null; PGPASSWORD=opentenbase psql -h otb-dn01 -p 11000 -U opentenbase -d postgres -c \"SELECT pgxc_pool_reload();\" 2>/dev/null
+               PGPASSWORD=opentenbase psql -h otb-dn02 -p 11000 -U opentenbase -d postgres -c \"CREATE NODE cn0001 WITH (TYPE='coordinator', HOST='otb-cn', PORT=11000);\" 2>/dev/null; PGPASSWORD=opentenbase psql -h otb-dn02 -p 11000 -U opentenbase -d postgres -c \"CREATE NODE dn0001 WITH (TYPE='datanode', HOST='otb-dn01', PORT=11000);\" 2>/dev/null; PGPASSWORD=opentenbase psql -h otb-dn02 -p 11000 -U opentenbase -d postgres -c \"SELECT pgxc_pool_reload();\" 2>/dev/null
+               echo 'Updating CN local node registrations...' &&
+               PGPASSWORD=opentenbase psql -h 127.0.0.1 -p 11000 -U opentenbase -d postgres -c \"ALTER NODE cn0001 WITH (HOST='otb-cn', PORT=11000);\" &&
+               PGPASSWORD=opentenbase psql -h 127.0.0.1 -p 11000 -U opentenbase -d postgres -c \"CREATE NODE dn0001 WITH (TYPE='datanode', HOST='otb-dn01', PORT=11000);\" &&
+               PGPASSWORD=opentenbase psql -h 127.0.0.1 -p 11000 -U opentenbase -d postgres -c \"CREATE NODE dn0002 WITH (TYPE='datanode', HOST='otb-dn02', PORT=11000);\" &&
+               PGPASSWORD=opentenbase psql -h 127.0.0.1 -p 11000 -U opentenbase -d postgres -c \"SELECT pgxc_pool_reload();\" &&
+               echo 'Creating DEFAULT node group...' &&
+               PGPASSWORD=opentenbase psql -h 127.0.0.1 -p 11000 -U opentenbase -d postgres -c \"CREATE DEFAULT NODE GROUP default_group WITH (dn0001, dn0002);\" 2>/dev/null
+               echo 'Creating sharding map...' &&
+               PGPASSWORD=opentenbase psql -h 127.0.0.1 -p 11000 -U opentenbase -d postgres -c \"CREATE SHARDING GROUP TO GROUP default_group;\" 2>/dev/null
+               PGPASSWORD=opentenbase psql -h 127.0.0.1 -p 11000 -U opentenbase -d postgres -c \"CLEAN SHARDING;\" 2>/dev/null
+               PGPASSWORD=opentenbase psql -h 127.0.0.1 -p 11000 -U opentenbase -d postgres -c \"SELECT pgxc_pool_reload();\" &&
+               echo 'Restarting DNs first to prepare fresh pooler targets...' &&
+               sshpass -p opentenbase ssh -o StrictHostKeyChecking=no opentenbase@otb-dn01 'pg_ctl -Z datanode -D /data/opentenbase/run/instance/test_cluster01/dn0001/data restart -w -m fast -l /data/opentenbase/run/instance/test_cluster01/dn0001/data/pg_log/dn_restart.log' 2>&1 &&
+               echo 'DN01 restarted successfully' &&
+               sshpass -p opentenbase ssh -o StrictHostKeyChecking=no opentenbase@otb-dn02 'pg_ctl -Z datanode -D /data/opentenbase/run/instance/test_cluster01/dn0002/data restart -w -m fast -l /data/opentenbase/run/instance/test_cluster01/dn0002/data/pg_log/dn_restart.log' 2>&1 &&
+               echo 'DN02 restarted successfully' &&
+               echo 'Restarting CN last to establish fresh pooler connections...' &&
+               su - opentenbase -c 'cd /data/opentenbase && pg_ctl -Z coordinator -D run/instance/test_cluster01/cn0001/data restart -w -m fast -l run/instance/test_cluster01/cn0001/data/pg_log/cn_restart.log' 2>&1 &&
+               echo 'CN restarted successfully' &&
+               sleep 5
+               echo 'Cluster initialized successfully'
                tail -f /dev/null"
 
   # DN01 数据节点
@@ -273,13 +321,14 @@ services:
     hostname: otb-dn01
     networks:
       otb-net:
-        ipv4_address: 172.20.0.4
+        ipv4_address: 172.38.0.4
     stdin_open: true
     tty: true
+    cpus: 4
     command: >
-      bash -c "/usr/sbin/sshd && 
+      bash -c "/usr/sbin/sshd &&
                echo 'Waiting for GTM...' &&
-               while ! (echo > /dev/tcp/172.20.0.2/11000) 2>/dev/null; do sleep 1; done &&
+               while ! (echo > /dev/tcp/172.38.0.2/11000) 2>/dev/null; do sleep 1; done &&
                echo 'GTM is ready' &&
                su - opentenbase -c 'cd /data/opentenbase && ./opentenbase_ctl start -c config.ini -n dn0001' &&
                tail -f /dev/null"
@@ -291,16 +340,18 @@ services:
     hostname: otb-dn02
     networks:
       otb-net:
-        ipv4_address: 172.20.0.5
+        ipv4_address: 172.38.0.5
     stdin_open: true
     tty: true
+    cpus: 4
     command: >
-      bash -c "/usr/sbin/sshd && 
+      bash -c "/usr/sbin/sshd &&
                echo 'Waiting for GTM...' &&
-               while ! (echo > /dev/tcp/172.20.0.2/11000) 2>/dev/null; do sleep 1; done &&
+               while ! (echo > /dev/tcp/172.38.0.2/11000) 2>/dev/null; do sleep 1; done &&
                echo 'GTM is ready' &&
                su - opentenbase -c 'cd /data/opentenbase && ./opentenbase_ctl start -c config.ini -n dn0002' &&
                tail -f /dev/null"
+
 COMPOSEEOF
 
     print_info "========== 构建完成 =========="
@@ -401,29 +452,29 @@ main() {
         up)
             shift
             print_info "启动集群..."
-            docker compose up -d "$@"
+            compose_cmd up -d "$@"
             sleep 3
             show_status
             ;;
         down)
             shift
             print_info "停止并删除容器..."
-            docker compose down "$@"
+            compose_cmd down "$@"
             ;;
         start)
             shift
             print_info "启动容器..."
-            docker compose start "$@"
+            compose_cmd start "$@"
             ;;
         stop)
             shift
             print_info "停止容器..."
-            docker compose stop "$@"
+            compose_cmd stop "$@"
             ;;
         restart)
             shift
             print_info "重启容器..."
-            docker compose restart "$@"
+            compose_cmd restart "$@"
             ;;
         export)
             shift
@@ -443,7 +494,7 @@ main() {
             ;;
         logs)
             shift
-            docker compose logs -f "$@"
+            compose_cmd logs -f "$@"
             ;;
         status|ps)
             show_status

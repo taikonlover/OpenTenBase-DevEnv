@@ -240,6 +240,72 @@ docker logs otb-cn
 ./opentenbase_ctl status
 ```
 
+### 常见错误与排查
+
+#### 1. SNO 序号不匹配 (Sequence Number Mismatch)
+* **现象**：执行分布式查询（如 `SELECT` 或聚合操作）时报错：
+  ```
+  ERROR:  (57P01) terminating connection due to administrator command
+  ```
+  查看协调节点（CN）日志，可见：
+  ```
+  the response sequence is mismatched, node: dn0002, pid: 740, expected sno: 4, response sno: 3
+  Changing connection state for node dn0002 pid: 740, state ERROR ==> FATAL
+  ```
+* **原因**：协调节点（CN）在数据节点中的注册信息不完整。如果在注册协调节点时没有显式指定 `FORWARD` 端口（或其值为默认的 `0`），数据节点的 `forward sender` 进程将无法连接回协调节点的连接池（Pooler），从而导致通信失败和连接被强制释放。
+* **解决办法**：
+  在协调节点和所有数据节点上，将协调节点 `cn0001` 的 forward 端口修改为 `11002`，然后重启所有节点以重新加载配置：
+  ```sql
+  -- 登录 CN 节点及各 DN 节点执行：
+  ALTER NODE cn0001 WITH (HOST='otb-cn', PORT=11000, FORWARD=11002);
+  SELECT pgxc_pool_reload();
+  ```
+  修改后，在各节点容器内执行重启：
+  ```bash
+  pg_ctl -Z datanode -D /data/opentenbase/run/instance/test_cluster01/dn0001/data restart -m fast
+  pg_ctl -Z coordinator -D /data/opentenbase/run/instance/test_cluster01/cn0001/data restart -m fast
+  ```
+
+#### 2. 数据节点本地端口不一致 (Datanode Local Port Mismatch)
+* **现象**：连接池重载（`pgxc_pool_reload()`）失败，或者 CN 无法成功下发 DDL 语句到部分数据节点。
+* **原因**：数据节点在初始化时，其本地目录的 `pgxc_node` 表中自身节点的默认端口被记为 `5432`，但实际容器中运行并监听的端口是 `11000`。
+* **解决办法**：
+  登录对应的数据节点，修改其自身的端口和主机注册信息：
+  ```sql
+  -- 在 DN01 节点执行：
+  ALTER NODE dn0001 WITH (HOST='otb-dn01', PORT=11000);
+  SELECT pgxc_pool_reload();
+  
+  -- 在 DN02 节点执行：
+  ALTER NODE dn0002 WITH (HOST='otb-dn02', PORT=11000);
+  SELECT pgxc_pool_reload();
+  ```
+
+#### 3. 环境变量缺失 (Missing Environment Variables)
+* **现象**：在容器中执行命令时提示命令找不到，或者启动数据库提示找不到动态链接库（`libpgxc.so` 或 `libssl.so` 等）。
+* **原因**：登录 Shell 未能正确加载 OpenTenBase 的二进制和库文件路径。
+* **解决办法**：
+  确保当前用户的环境变量已正确设置。可以手动执行或写入 `~/.bashrc` 中：
+  ```bash
+  export PATH=/data/opentenbase/install/opentenbase/5.21.8/bin:$PATH
+  export LD_LIBRARY_PATH=/data/opentenbase/install/opentenbase/5.21.8/lib:$LD_LIBRARY_PATH
+  ```
+
+#### 4. SSH 互信与密码配置 (SSH Passwordless Trust)
+* **现象**：`opentenbase_ctl install` 安装过程中卡住或提示 `Permission denied` / `Host key verification failed`。
+* **原因**：节点之间未成功建立免密互信，或者目标节点的主机指纹未添加到 `known_hosts` 中。
+* **解决办法**：
+  检查所有节点的 `/etc/ssh/sshd_config` 并确保服务正常启动。首次连接时可通过添加参数 `-o StrictHostKeyChecking=no` 绕过指纹确认，或通过 `ssh-keyscan` 手动收集指纹并写入 `~/.ssh/known_hosts`。
+
+#### 5. Docker 内部通信被 MASQUERADE (SNAT) 转换导致连接受阻
+* **现象**：在 CN 节点执行分布式查询时，命令卡住不返回。查看协调节点（CN）的 `pg_log/postgresql-*.log`，发现大量类似以下的警告：
+  ```
+  invalid client addr 172.20.0.1 expect addr otb-dn01 fd 12
+  ```
+* **原因**：当容器通过 Docker 的自定义 Bridge 网络进行通信时，如果宿主机上存在与当前容器网络段冲突的其它网桥（例如其它 Docker 网卡或 `docker0` 默认桥接了重叠 `172.20.0.0/16` 段），宿主机的 `iptables` 会触发全局 MASQUERADE SNAT 规则。这会导致数据节点（DN）发出的连接请求，其源 IP 在到达 CN 时被篡改为网桥网关 IP `172.20.0.1`。而 OpenTenBase 的连接安全性校验模块会把客户端的物理 IP 与 catalog 中注册 of IP 进行一致性比对，一旦二者不匹配就会强制丢弃连接，导致进程死锁等待。
+* **解决办法**：
+  将数据库使用的 Docker 桥接子网更改为一个不与本地任何其他 Docker 网卡冲突的段（例如本项目将原 `172.20.0.0/24` 全面更换为 `172.38.0.0/24`），以完全绕过宿主机 iptables 的 masquerade 匹配规则。
+
 ### 清理所有相关资源
 
 ```bash

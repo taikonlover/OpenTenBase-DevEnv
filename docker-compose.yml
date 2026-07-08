@@ -5,7 +5,7 @@ networks:
     driver: bridge
     ipam:
       config:
-        - subnet: 172.20.0.0/24
+        - subnet: 172.38.0.0/24
 
 services:
   # GTM 节点
@@ -15,12 +15,15 @@ services:
     hostname: otb-gtm
     networks:
       otb-net:
-        ipv4_address: 172.20.0.2
+        ipv4_address: 172.38.0.2
     stdin_open: true
     tty: true
+    cpus: 4
     command: >
-      bash -c "/usr/sbin/sshd && 
-               sleep 1 && 
+      bash -c "/usr/sbin/sshd &&
+               echo 'scale_factor_threads = 0' >> /data/opentenbase/run/instance/test_cluster01/gtm0001/data/gtm.conf &&
+               echo 'worker_thread_number = 8' >> /data/opentenbase/run/instance/test_cluster01/gtm0001/data/gtm.conf &&
+               sleep 1 &&
                su - opentenbase -c 'cd /data/opentenbase && ./opentenbase_ctl start -c config.ini -n gtm0001' &&
                tail -f /dev/null"
 
@@ -31,17 +34,48 @@ services:
     hostname: otb-cn
     networks:
       otb-net:
-        ipv4_address: 172.20.0.3
+        ipv4_address: 172.38.0.3
     ports:
       - "11000:11000"
     stdin_open: true
     tty: true
-    command: >
-      bash -c "/usr/sbin/sshd && 
+    cpus: 4
+    command: |
+      bash -c "export LD_LIBRARY_PATH=/data/opentenbase/install/opentenbase/5.21.8/lib &&
+               export PATH=/data/opentenbase/install/opentenbase/5.21.8/bin:$$PATH &&
+               /usr/sbin/sshd &&
                echo 'Waiting for GTM...' &&
-               while ! (echo > /dev/tcp/172.20.0.2/11000) 2>/dev/null; do sleep 1; done &&
-               echo 'GTM is ready' &&
+               while ! (echo > /dev/tcp/otb-gtm/11000) 2>/dev/null; do sleep 1; done &&
+               echo 'GTM ready, starting CN...' &&
                su - opentenbase -c 'cd /data/opentenbase && ./opentenbase_ctl start -c config.ini -n cn0001' &&
+               echo 'Waiting for DNs...' &&
+               for ip in otb-dn01 otb-dn02; do
+                   while ! (echo > /dev/tcp/$$ip/11000) 2>/dev/null; do sleep 1; done
+               done &&
+               echo 'Registering CN and cross-DN on each DN...' &&
+               PGPASSWORD=opentenbase psql -h otb-dn01 -p 11000 -U opentenbase -d postgres -c \"CREATE NODE cn0001 WITH (TYPE='coordinator', HOST='otb-cn', PORT=11000);\" 2>/dev/null; PGPASSWORD=opentenbase psql -h otb-dn01 -p 11000 -U opentenbase -d postgres -c \"CREATE NODE dn0002 WITH (TYPE='datanode', HOST='otb-dn02', PORT=11000);\" 2>/dev/null; PGPASSWORD=opentenbase psql -h otb-dn01 -p 11000 -U opentenbase -d postgres -c \"SELECT pgxc_pool_reload();\" 2>/dev/null
+               PGPASSWORD=opentenbase psql -h otb-dn02 -p 11000 -U opentenbase -d postgres -c \"CREATE NODE cn0001 WITH (TYPE='coordinator', HOST='otb-cn', PORT=11000);\" 2>/dev/null; PGPASSWORD=opentenbase psql -h otb-dn02 -p 11000 -U opentenbase -d postgres -c \"CREATE NODE dn0001 WITH (TYPE='datanode', HOST='otb-dn01', PORT=11000);\" 2>/dev/null; PGPASSWORD=opentenbase psql -h otb-dn02 -p 11000 -U opentenbase -d postgres -c \"SELECT pgxc_pool_reload();\" 2>/dev/null
+               echo 'Updating CN local node registrations...' &&
+               PGPASSWORD=opentenbase psql -h 127.0.0.1 -p 11000 -U opentenbase -d postgres -c \"ALTER NODE cn0001 WITH (HOST='otb-cn', PORT=11000);\" &&
+               PGPASSWORD=opentenbase psql -h 127.0.0.1 -p 11000 -U opentenbase -d postgres -c \"CREATE NODE dn0001 WITH (TYPE='datanode', HOST='otb-dn01', PORT=11000);\" &&
+               PGPASSWORD=opentenbase psql -h 127.0.0.1 -p 11000 -U opentenbase -d postgres -c \"CREATE NODE dn0002 WITH (TYPE='datanode', HOST='otb-dn02', PORT=11000);\" &&
+               PGPASSWORD=opentenbase psql -h 127.0.0.1 -p 11000 -U opentenbase -d postgres -c \"SELECT pgxc_pool_reload();\" &&
+               echo 'Creating DEFAULT node group...' &&
+               PGPASSWORD=opentenbase psql -h 127.0.0.1 -p 11000 -U opentenbase -d postgres -c \"CREATE DEFAULT NODE GROUP default_group WITH (dn0001, dn0002);\" 2>/dev/null
+               echo 'Creating sharding map...' &&
+               PGPASSWORD=opentenbase psql -h 127.0.0.1 -p 11000 -U opentenbase -d postgres -c \"CREATE SHARDING GROUP TO GROUP default_group;\" 2>/dev/null
+               PGPASSWORD=opentenbase psql -h 127.0.0.1 -p 11000 -U opentenbase -d postgres -c \"CLEAN SHARDING;\" 2>/dev/null
+               PGPASSWORD=opentenbase psql -h 127.0.0.1 -p 11000 -U opentenbase -d postgres -c \"SELECT pgxc_pool_reload();\" &&
+               echo 'Restarting DNs first to prepare fresh pooler targets...' &&
+               sshpass -p opentenbase ssh -o StrictHostKeyChecking=no opentenbase@otb-dn01 'pg_ctl -Z datanode -D /data/opentenbase/run/instance/test_cluster01/dn0001/data restart -w -m fast -l /data/opentenbase/run/instance/test_cluster01/dn0001/data/pg_log/dn_restart.log' 2>&1 &&
+               echo 'DN01 restarted successfully' &&
+               sshpass -p opentenbase ssh -o StrictHostKeyChecking=no opentenbase@otb-dn02 'pg_ctl -Z datanode -D /data/opentenbase/run/instance/test_cluster01/dn0002/data restart -w -m fast -l /data/opentenbase/run/instance/test_cluster01/dn0002/data/pg_log/dn_restart.log' 2>&1 &&
+               echo 'DN02 restarted successfully' &&
+               echo 'Restarting CN last to establish fresh pooler connections...' &&
+               su - opentenbase -c 'cd /data/opentenbase && pg_ctl -Z coordinator -D run/instance/test_cluster01/cn0001/data restart -w -m fast -l run/instance/test_cluster01/cn0001/data/pg_log/cn_restart.log' 2>&1 &&
+               echo 'CN restarted successfully' &&
+               sleep 5
+               echo 'Cluster initialized successfully'
                tail -f /dev/null"
 
   # DN01 数据节点
@@ -51,13 +85,14 @@ services:
     hostname: otb-dn01
     networks:
       otb-net:
-        ipv4_address: 172.20.0.4
+        ipv4_address: 172.38.0.4
     stdin_open: true
     tty: true
+    cpus: 4
     command: >
-      bash -c "/usr/sbin/sshd && 
+      bash -c "/usr/sbin/sshd &&
                echo 'Waiting for GTM...' &&
-               while ! (echo > /dev/tcp/172.20.0.2/11000) 2>/dev/null; do sleep 1; done &&
+               while ! (echo > /dev/tcp/172.38.0.2/11000) 2>/dev/null; do sleep 1; done &&
                echo 'GTM is ready' &&
                su - opentenbase -c 'cd /data/opentenbase && ./opentenbase_ctl start -c config.ini -n dn0001' &&
                tail -f /dev/null"
@@ -69,13 +104,15 @@ services:
     hostname: otb-dn02
     networks:
       otb-net:
-        ipv4_address: 172.20.0.5
+        ipv4_address: 172.38.0.5
     stdin_open: true
     tty: true
+    cpus: 4
     command: >
-      bash -c "/usr/sbin/sshd && 
+      bash -c "/usr/sbin/sshd &&
                echo 'Waiting for GTM...' &&
-               while ! (echo > /dev/tcp/172.20.0.2/11000) 2>/dev/null; do sleep 1; done &&
+               while ! (echo > /dev/tcp/172.38.0.2/11000) 2>/dev/null; do sleep 1; done &&
                echo 'GTM is ready' &&
                su - opentenbase -c 'cd /data/opentenbase && ./opentenbase_ctl start -c config.ini -n dn0002' &&
                tail -f /dev/null"
+
